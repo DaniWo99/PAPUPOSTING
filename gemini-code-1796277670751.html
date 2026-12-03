@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e0f12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>TioAnime — Catálogo Inteligente</title>
+  <style>
+    :root {
+      --bg: #0e0f12;
+      --surface: #17191e;
+      --surface-hover: #21242c;
+      --border: #2a2e38;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-text: #ffffff;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* ================= BARRA SUPERIOR ================= */
+    .topbar {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px 8px 10px;
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      min-width: 0;
+    }
+
+    .topbar.hidden {
+      display: none;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background-color: var(--bg);
+      color: var(--text);
+      border-radius: 8px;
+      height: 36px;
+      padding: 0 10px;
+      font-size: 14px;
+      font-weight: 500;
+      flex-shrink: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn:active {
+      background-color: var(--surface-hover);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    /* ================= BUSCADOR Y SUGERENCIAS ================= */
+    .search-container {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .search-form {
+      display: flex;
+      width: 100%;
+      min-width: 0;
+      gap: 6px;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 16px; /* Evita el zoom automático de Safari en iOS */
+      outline: none;
+    }
+
+    .search-input::placeholder {
+      color: var(--muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .suggestions {
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      top: calc(env(safe-area-inset-top, 0px) + 56px);
+      max-height: 50dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      z-index: 50;
+      display: none;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .suggestions.open {
+      display: block;
+    }
+
+    .suggestion-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px;
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .suggestion-item:last-child {
+      border-bottom: 0;
+    }
+
+    .suggestion-item:active {
+      background-color: var(--surface-hover);
+    }
+
+    .suggestion-cover {
+      width: 40px;
+      height: 56px;
+      border-radius: 6px;
+      object-fit: cover;
+      background-color: var(--bg);
+      flex-shrink: 0;
+    }
+
+    .suggestion-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .suggestion-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .suggestion-alt {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .suggestion-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .suggestion-status {
+      padding: 14px 12px;
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .suggestion-direct {
+      display: block;
+      width: 100%;
+      padding: 11px 12px;
+      border: 0;
+      border-top: 1px solid var(--border);
+      background-color: var(--bg);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    /* ================= ÁREA PRINCIPAL ================= */
+    .workspace {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      max-width: 100vw;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background-color: var(--bg);
+    }
+
+    /* Vista Catálogo */
+    .catalog-view {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 12px calc(env(safe-area-inset-bottom, 0px) + 24px) 12px;
+      background-color: var(--bg);
+      z-index: 10;
+    }
+
+    .catalog-view.hidden {
+      display: none;
+    }
+
+    .catalog-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .catalog-heading {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .catalog-sub {
+      margin: 2px 0 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .filters-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 6px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .filter-select {
+      height: 34px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      flex-shrink: 0;
+      outline: none;
+    }
+
+    .catalog-notice {
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .catalog-notice.hidden {
+      display: none;
+    }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+      gap: 10px;
+    }
+
+    .anime-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background-color: var(--surface);
+      color: var(--text);
+      text-align: left;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .anime-card:active {
+      background-color: var(--surface-hover);
+    }
+
+    .anime-card-poster-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      background-color: var(--bg);
+    }
+
+    .anime-card-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .anime-card-score {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background-color: rgba(14, 15, 18, 0.85);
+      color: #facc15;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .anime-card-body {
+      padding: 8px;
+    }
+
+    .anime-card-title {
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .anime-card-meta {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .load-more-wrap {
+      margin-top: 16px;
+      text-align: center;
+    }
+
+    .load-more-wrap.hidden {
+      display: none;
+    }
+
+    .catalog-message {
+      padding: 24px 12px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Vista Iframe TioAnime */
+    .frame-wrapper {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      max-width: 100vw;
+      overflow: hidden;
+      background-color: var(--bg);
+    }
+
+    iframe#sitio {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      height: 100%;
+      border: 0;
+      background-color: #ffffff;
+    }
+
+    /* Botón flotante para restaurar barra */
+    .floating-toggle {
+      position: fixed;
+      right: 12px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+      z-index: 40;
+      display: none;
+      height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .floating-toggle.visible {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header id="topbar" class="topbar">
+      <button type="button" id="btn-home" class="btn" aria-label="Catálogo">Inicio</button>
+
+      <div id="search-container" class="search-container">
+        <form id="search-form" class="search-form" autocomplete="off">
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            placeholder="Buscar (ES / EN / JP)..."
+            enterkeyhint="search"
+            aria-label="Buscar anime"
+          />
+          <button type="submit" class="btn btn-primary">Ir</button>
+        </form>
+        <div id="suggestions" class="suggestions" role="listbox" aria-label="Sugerencias de anime"></div>
+      </div>
+
+      <button type="button" id="btn-reload" class="btn" aria-label="Recargar">↻</button>
+      <button type="button" id="btn-hide" class="btn" aria-label="Ocultar barra">▲</button>
+    </header>
+
+    <main class="workspace">
+      <!-- CATÁLOGO (AniList GraphQL + respaldo Jikan v4) -->
+      <section id="catalog-view" class="catalog-view" aria-label="Catálogo de anime">
+        <div class="catalog-header">
+          <div>
+            <h1 class="catalog-heading">Catálogo</h1>
+            <p id="catalog-source" class="catalog-sub">Conectando con AniList...</p>
+          </div>
+          <button type="button" id="btn-open-site" class="btn">Ir a TioAnime</button>
+        </div>
+
+        <div class="filters-bar">
+          <select id="status-filter" class="filter-select" aria-label="Estado">
+            <option value="">Estado: Todos</option>
+            <option value="RELEASING" selected>En emisión</option>
+            <option value="FINISHED">Finalizado</option>
+            <option value="NOT_YET_RELEASED">Próximamente</option>
+          </select>
+
+          <select id="genre-filter" class="filter-select" aria-label="Género">
+            <option value="">Género: Todos</option>
+            <option value="Action">Acción</option>
+            <option value="Adventure">Aventura</option>
+            <option value="Comedy">Comedia</option>
+            <option value="Drama">Drama</option>
+            <option value="Fantasy">Fantasía</option>
+            <option value="Horror">Terror</option>
+            <option value="Mystery">Misterio</option>
+            <option value="Romance">Romance</option>
+            <option value="Sci-Fi">Ciencia ficción</option>
+            <option value="Slice of Life">Recuentos de la vida</option>
+            <option value="Sports">Deportes</option>
+            <option value="Supernatural">Sobrenatural</option>
+            <option value="Thriller">Suspenso</option>
+          </select>
+
+          <select id="provider-select" class="filter-select" aria-label="Proveedor">
+            <option value="auto">API: Auto (AniList → Jikan)</option>
+            <option value="anilist">Solo AniList</option>
+            <option value="jikan">Solo Jikan</option>
+          </select>
+        </div>
+
+        <div id="catalog-notice" class="catalog-notice hidden"></div>
+        <div id="catalog-grid" class="catalog-grid"></div>
+        <div id="load-more-wrap" class="load-more-wrap hidden">
+          <button type="button" id="btn-load-more" class="btn">Cargar más</button>
+        </div>
+      </section>
+
+      <!-- IFRAME PROTEGIDO DE TIOANIME -->
+      <div class="frame-wrapper">
+        <iframe
+          id="sitio"
+          title="TioAnime"
+          src="about:blank"
+          sandbox="allow-scripts allow-forms allow-same-origin allow-presentation"
+          allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
+          allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin">
+        </iframe>
+      </div>
+    </main>
+  </div>
+
+  <button type="button" id="btn-show" class="floating-toggle" aria-label="Mostrar barra">
+    Barra
+  </button>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ================= 1. CONFIGURACIÓN ================= */
+      const CONFIG = {
+        BASE_URL: "https://tioanime.com/",
+        SEARCH_URL: "https://tioanime.com/directorio?q=",
+        ANILIST_ENDPOINT: "https://graphql.anilist.co",
+        JIKAN_BASE: "https://api.jikan.moe/v4",
+        DEBOUNCE_MS: 380
+      };
+
+      const JIKAN_GENRE_IDS = {
+        Action: 1,
+        Adventure: 2,
+        Comedy: 4,
+        Drama: 8,
+        Fantasy: 10,
+        Horror: 14,
+        Mystery: 7,
+        Romance: 22,
+        "Sci-Fi": 24,
+        "Slice of Life": 36,
+        Sports: 30,
+        Supernatural: 37,
+        Thriller: 41
+      };
+
+      /* ================= 2. ELEMENTOS Y ESTADO ================= */
+      const dom = {
+        topbar: document.getElementById("topbar"),
+        searchContainer: document.getElementById("search-container"),
+        searchForm: document.getElementById("search-form"),
+        searchInput: document.getElementById("search-input"),
+        suggestions: document.getElementById("suggestions"),
+        catalogView: document.getElementById("catalog-view"),
+        catalogSource: document.getElementById("catalog-source"),
+        catalogNotice: document.getElementById("catalog-notice"),
+        catalogGrid: document.getElementById("catalog-grid"),
+        loadMoreWrap: document.getElementById("load-more-wrap"),
+        btnLoadMore: document.getElementById("btn-load-more"),
+        statusFilter: document.getElementById("status-filter"),
+        genreFilter: document.getElementById("genre-filter"),
+        providerSelect: document.getElementById("provider-select"),
+        iframe: document.getElementById("sitio"),
+        btnHome: document.getElementById("btn-home"),
+        btnOpenSite: document.getElementById("btn-open-site"),
+        btnReload: document.getElementById("btn-reload"),
+        btnHide: document.getElementById("btn-hide"),
+        btnShow: document.getElementById("btn-show")
+      };
+
+      const state = {
+        currentUrl: CONFIG.BASE_URL,
+        catalogPage: 1,
+        catalogItems: [],
+        catalogHasNext: false,
+        catalogLoading: false,
+        debounceTimer: null,
+        searchAbort: null,
+        searchCache: new Map()
+      };
+
+      /* ================= 3. NAVEGACIÓN DEL IFRAME ================= */
+      function showIframe() {
+        dom.catalogView.classList.add("hidden");
+      }
+
+      function showCatalog() {
+        dom.catalogView.classList.remove("hidden");
+      }
+
+      function navigateFrame(url) {
+        state.currentUrl = url;
+        dom.iframe.src = url;
+        showIframe();
+      }
+
+      function openInTioAnime(queryText) {
+        const clean = String(queryText || "").trim();
+        if (!clean) {
+          navigateFrame(CONFIG.BASE_URL);
+          return;
+        }
+        closeSuggestions();
+        dom.searchInput.blur();
+        navigateFrame(CONFIG.SEARCH_URL + encodeURIComponent(clean));
+      }
+
+      /* ================= 4. NORMALIZACIÓN Y APIS (AniList → Jikan) ================= */
+      function normalizeAniList(m) {
+        const romaji = (m.title && m.title.romaji) || "";
+        const english = (m.title && m.title.english) || "";
+        const native = (m.title && m.title.native) || "";
+        const synonyms = Array.isArray(m.synonyms) ? m.synonyms : [];
+
+        const displayTitle = english || romaji || native || "Sin título";
+        const altParts = [romaji, ...synonyms].filter(
+          (t, i, arr) => t && t.toLowerCase() !== displayTitle.toLowerCase() && arr.indexOf(t) === i
+        );
+
+        return {
+          id: "al-" + m.id,
+          displayTitle,
+          romajiQuery: romaji || english || native,
+          altText: altParts.slice(0, 2).join(" · "),
+          poster: (m.coverImage && (m.coverImage.large || m.coverImage.medium)) || "",
+          score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
+          year: m.seasonYear || (m.startDate && m.startDate.year) || null,
+          episodes: m.episodes || null,
+          format: m.format || "TV"
+        };
+      }
+
+      function normalizeJikan(m) {
+        const romaji = m.title || "";
+        const english = m.title_english || "";
+        const spanishObj = Array.isArray(m.titles)
+          ? m.titles.find((t) => t.type === "Spanish")
+          : null;
+        const spanish = spanishObj ? spanishObj.title : "";
+
+        const displayTitle = english || spanish || romaji || "Sin título";
+        const altParts = [romaji, spanish, english].filter(
+          (t, i, arr) => t && t.toLowerCase() !== displayTitle.toLowerCase() && arr.indexOf(t) === i
+        );
+
+        return {
+          id: "mal-" + m.mal_id,
+          displayTitle,
+          romajiQuery: romaji || english || spanish,
+          altText: altParts.slice(0, 2).join(" · "),
+          poster: (m.images && m.images.jpg && (m.images.jpg.large_image_url || m.images.jpg.image_url)) || "",
+          score: m.score ? Number(m.score).toFixed(1) : null,
+          year: m.year || (m.aired && m.aired.prop && m.aired.prop.from && m.aired.prop.from.year) || null,
+          episodes: m.episodes || null,
+          format: m.type || "TV"
+        };
+      }
+
+      async function fetchFromAniList(filters, page, perPage, signal) {
+        const query = `
+          query ($page: Int, $perPage: Int, $search: String, $genre: String, $status: MediaStatus) {
+            Page(page: $page, perPage: $perPage) {
+              pageInfo { hasNextPage }
+              media(
+                type: ANIME,
+                isAdult: false,
+                sort: [TRENDING_DESC, POPULARITY_DESC],
+                search: $search,
+                genre: $genre,
+                status: $status
+              ) {
+                id
+                title { romaji english native }
+                synonyms
+                coverImage { large medium }
+                seasonYear
+                startDate { year }
+                episodes
+                format
+                averageScore
+              }
+            }
+          }
+        `;
+
+        const variables = { page, perPage };
+        if (filters.search) variables.search = filters.search;
+        if (filters.genre) variables.genre = filters.genre;
+        if (filters.status) variables.status = filters.status;
+
+        const res = await fetch(CONFIG.ANILIST_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ query, variables }),
+          signal
+        });
+
+        if (!res.ok) throw new Error("AniList HTTP " + res.status);
+        const json = await res.json();
+        if (json.errors && json.errors.length) {
+          throw new Error(json.errors[0].message || "Error AniList");
+        }
+
+        const pageData = json.data && json.data.Page;
+        return {
+          items: ((pageData && pageData.media) || []).map(normalizeAniList),
+          hasNextPage: Boolean(pageData && pageData.pageInfo && pageData.pageInfo.hasNextPage),
+          provider: "AniList GraphQL"
+        };
+      }
+
+      async function fetchFromJikan(filters, page, limit, signal) {
+        const params = new URLSearchParams();
+        params.set("page", String(page));
+        params.set("limit", String(limit));
+        params.set("sfw", "true");
+        params.set("order_by", filters.search ? "members" : "popularity");
+
+        if (filters.search) params.set("q", filters.search);
+        if (filters.genre && JIKAN_GENRE_IDS[filters.genre]) {
+          params.set("genres", String(JIKAN_GENRE_IDS[filters.genre]));
+        }
+        if (filters.status) {
+          const map = { RELEASING: "airing", FINISHED: "complete", NOT_YET_RELEASED: "upcoming" };
+          if (map[filters.status]) params.set("status", map[filters.status]);
+        }
+
+        const res = await fetch(CONFIG.JIKAN_BASE + "/anime?" + params.toString(), {
+          headers: { Accept: "application/json" },
+          signal
+        });
+        if (!res.ok) throw new Error("Jikan HTTP " + res.status);
+        const json = await res.json();
+
+        return {
+          items: (json.data || []).map(normalizeJikan),
+          hasNextPage: Boolean(json.pagination && json.pagination.has_next_page),
+          provider: "Jikan API v4"
+        };
+      }
+
+      async function fetchWithFallback(filters, page, perPage, signal) {
+        const mode = dom.providerSelect.value;
+        if (mode === "jikan") return fetchFromJikan(filters, page, perPage, signal);
+        if (mode === "anilist") return fetchFromAniList(filters, page, perPage, signal);
+
+        try {
+          return await fetchFromAniList(filters, page, perPage, signal);
+        } catch (errAni) {
+          if (errAni.name === "AbortError") throw errAni;
+          const fallback = await fetchFromJikan(filters, page, perPage, signal);
+          fallback.fallbackNote = "AniList falló (" + errAni.message + "). Usando Jikan v4.";
+          return fallback;
+        }
+      }
+
+      /* ================= 5. CATÁLOGO ================= */
+      async function loadCatalog(reset) {
+        if (state.catalogLoading) return;
+        state.catalogLoading = true;
+
+        if (reset) {
+          state.catalogPage = 1;
+          state.catalogItems = [];
+          dom.catalogGrid.innerHTML = '<div class="catalog-message" style="grid-column:1/-1">Cargando catálogo...</div>';
+        }
+        dom.catalogNotice.classList.add("hidden");
+        dom.loadMoreWrap.classList.add("hidden");
+
+        const filters = {
+          status: dom.statusFilter.value,
+          genre: dom.genreFilter.value
+        };
+
+        try {
+          const result = await fetchWithFallback(filters, state.catalogPage, 18);
+          state.catalogItems = reset ? result.items : state.catalogItems.concat(result.items);
+          state.catalogHasNext = result.hasNextPage;
+          dom.catalogSource.textContent = "Fuente: " + result.provider;
+
+          if (result.fallbackNote) {
+            dom.catalogNotice.textContent = result.fallbackNote;
+            dom.catalogNotice.classList.remove("hidden");
+          }
+
+          renderCatalogGrid();
+        } catch (err) {
+          dom.catalogSource.textContent = "Sin conexión con AniList / Jikan";
+          dom.catalogNotice.textContent = "No se pudo cargar el catálogo (" + err.message + "). Puedes usar el buscador o tocar 'Ir a TioAnime'.";
+          dom.catalogNotice.classList.remove("hidden");
+          if (reset) dom.catalogGrid.innerHTML = "";
+        } finally {
+          state.catalogLoading = false;
+          dom.loadMoreWrap.classList.toggle("hidden", !state.catalogHasNext);
+        }
+      }
+
+      function renderCatalogGrid() {
+        dom.catalogGrid.innerHTML = "";
+        if (!state.catalogItems.length) {
+          dom.catalogGrid.innerHTML = '<div class="catalog-message" style="grid-column:1/-1">No hay resultados con estos filtros.</div>';
+          return;
+        }
+
+        state.catalogItems.forEach((item) => {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "anime-card";
+
+          const posterWrap = document.createElement("div");
+          posterWrap.className = "anime-card-poster-wrap";
+
+          const img = document.createElement("img");
+          img.className = "anime-card-img";
+          img.src = item.poster;
+          img.alt = item.displayTitle;
+          img.loading = "lazy";
+          posterWrap.appendChild(img);
+
+          if (item.score) {
+            const score = document.createElement("span");
+            score.className = "anime-card-score";
+            score.textContent = "★ " + item.score;
+            posterWrap.appendChild(score);
+          }
+
+          const body = document.createElement("div");
+          body.className = "anime-card-body";
+
+          const title = document.createElement("div");
+          title.className = "anime-card-title";
+          title.textContent = item.displayTitle;
+          body.appendChild(title);
+
+          const metaParts = [item.year, item.episodes ? item.episodes + " eps" : item.format].filter(Boolean);
+          if (metaParts.length) {
+            const meta = document.createElement("div");
+            meta.className = "anime-card-meta";
+            meta.textContent = metaParts.join(" · ");
+            body.appendChild(meta);
+          }
+
+          card.appendChild(posterWrap);
+          card.appendChild(body);
+
+          // Al tocar una tarjeta del catálogo, abre directamente en TioAnime
+          card.addEventListener("click", function () {
+            dom.searchInput.value = item.displayTitle;
+            openInTioAnime(item.romajiQuery);
+          });
+
+          dom.catalogGrid.appendChild(card);
+        });
+      }
+
+      /* ================= 6. BUSCADOR INTELIGENTE ================= */
+      function adjustSuggestionsHeight() {
+        const topbarRect = dom.topbar.getBoundingClientRect();
+        const viewportHeight = window.visualViewport
+          ? window.visualViewport.height
+          : window.innerHeight;
+        const available = Math.max(140, viewportHeight - topbarRect.bottom - 16);
+        dom.suggestions.style.top = (topbarRect.bottom + 6) + "px";
+        dom.suggestions.style.maxHeight = available + "px";
+      }
+
+      function openSuggestions() {
+        adjustSuggestionsHeight();
+        dom.suggestions.classList.add("open");
+      }
+
+      function closeSuggestions() {
+        dom.suggestions.classList.remove("open");
+      }
+
+      function renderSuggestionMessage(text, rawQuery) {
+        dom.suggestions.innerHTML = "";
+        const msg = document.createElement("div");
+        msg.className = "suggestion-status";
+        msg.textContent = text;
+        dom.suggestions.appendChild(msg);
+
+        if (rawQuery) {
+          const directBtn = document.createElement("button");
+          directBtn.type = "button";
+          directBtn.className = "suggestion-direct";
+          directBtn.textContent = 'Buscar "' + rawQuery + '" directamente en TioAnime';
+          directBtn.addEventListener("click", function () {
+            openInTioAnime(rawQuery);
+          });
+          dom.suggestions.appendChild(directBtn);
+        }
+        openSuggestions();
+      }
+
+      function renderSuggestions(items, rawQuery) {
+        dom.suggestions.innerHTML = "";
+
+        if (!items.length) {
+          const empty = document.createElement("div");
+          empty.className = "suggestion-status";
+          empty.textContent = "Sin coincidencias en la base de datos.";
+          dom.suggestions.appendChild(empty);
+        } else {
+          items.forEach((item) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "suggestion-item";
+
+            const img = document.createElement("img");
+            img.className = "suggestion-cover";
+            img.src = item.poster;
+            img.alt = item.displayTitle;
+            img.loading = "lazy";
+
+            const info = document.createElement("div");
+            info.className = "suggestion-info";
+
+            const titleEl = document.createElement("div");
+            titleEl.className = "suggestion-title";
+            titleEl.textContent = item.displayTitle;
+            info.appendChild(titleEl);
+
+            if (item.altText) {
+              const altEl = document.createElement("div");
+              altEl.className = "suggestion-alt";
+              altEl.textContent = item.altText;
+              info.appendChild(altEl);
+            }
+
+            const metaParts = [item.format, item.year, item.score ? "★ " + item.score : ""].filter(Boolean);
+            if (metaParts.length) {
+              const metaEl = document.createElement("div");
+              metaEl.className = "suggestion-meta";
+              metaEl.textContent = metaParts.join(" · ");
+              info.appendChild(metaEl);
+            }
+
+            btn.appendChild(img);
+            btn.appendChild(info);
+
+            btn.addEventListener("click", function () {
+              dom.searchInput.value = item.displayTitle;
+              openInTioAnime(item.romajiQuery);
+            });
+
+            dom.suggestions.appendChild(btn);
+          });
+        }
+
+        const directBtn = document.createElement("button");
+        directBtn.type = "button";
+        directBtn.className = "suggestion-direct";
+        directBtn.textContent = 'Buscar "' + rawQuery + '" directamente en TioAnime';
+        directBtn.addEventListener("click", function () {
+          openInTioAnime(rawQuery);
+        });
+        dom.suggestions.appendChild(directBtn);
+
+        openSuggestions();
+      }
+
+      /* ================= 7. EVENTOS ================= */
+      dom.searchInput.addEventListener("input", function () {
+        const query = dom.searchInput.value.trim();
+        clearTimeout(state.debounceTimer);
+
+        if (query.length < 2) {
+          closeSuggestions();
+          return;
+        }
+
+        state.debounceTimer = setTimeout(async function () {
+          const cacheKey = dom.providerSelect.value + ":" + query.toLowerCase();
+          if (state.searchCache.has(cacheKey)) {
+            renderSuggestions(state.searchCache.get(cacheKey), query);
+            return;
+          }
+
+          renderSuggestionMessage("Buscando...", query);
+
+          if (state.searchAbort) state.searchAbort.abort();
+          state.searchAbort = new AbortController();
+
+          try {
+            const res = await fetchWithFallback({ search: query }, 1, 7, state.searchAbort.signal);
+            if (dom.searchInput.value.trim() !== query) return;
+            state.searchCache.set(cacheKey, res.items);
+            renderSuggestions(res.items, query);
+          } catch (err) {
+            if (err.name === "AbortError") return;
+            renderSuggestionMessage("No se pudieron cargar sugerencias.", query);
+          }
+        }, CONFIG.DEBOUNCE_MS);
+      });
+
+      dom.searchForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        openInTioAnime(dom.searchInput.value);
+      });
+
+      dom.statusFilter.addEventListener("change", () => loadCatalog(true));
+      dom.genreFilter.addEventListener("change", () => loadCatalog(true));
+      dom.providerSelect.addEventListener("change", () => loadCatalog(true));
+
+      dom.btnLoadMore.addEventListener("click", function () {
+        state.catalogPage += 1;
+        loadCatalog(false);
+      });
+
+      dom.btnHome.addEventListener("click", function () {
+        closeSuggestions();
+        showCatalog();
+      });
+
+      dom.btnOpenSite.addEventListener("click", function () {
+        closeSuggestions();
+        navigateFrame(CONFIG.BASE_URL);
+      });
+
+      dom.btnReload.addEventListener("click", function () {
+        if (!dom.catalogView.classList.contains("hidden")) {
+          loadCatalog(true);
+        } else {
+          dom.iframe.src = state.currentUrl;
+        }
+      });
+
+      dom.btnHide.addEventListener("click", function () {
+        closeSuggestions();
+        dom.topbar.classList.add("hidden");
+        dom.btnShow.classList.add("visible");
+      });
+
+      dom.btnShow.addEventListener("click", function () {
+        dom.topbar.classList.remove("hidden");
+        dom.btnShow.classList.remove("visible");
+      });
+
+      document.addEventListener("click", function (event) {
+        if (!dom.searchContainer.contains(event.target)) {
+          closeSuggestions();
+        }
+      });
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", function () {
+          if (dom.suggestions.classList.contains("open")) {
+            adjustSuggestionsHeight();
+          }
+        });
+      }
+
+      loadCatalog(true);
+    })();
+  </script>
+</body>
+</html>
