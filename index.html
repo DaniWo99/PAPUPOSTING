@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0e0f12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -30,8 +30,7 @@
       margin: 0;
       padding: 0;
       width: 100%;
-      max-width: 100vw;
-      height: 100dvh;
+      height: 100%;
       overflow: hidden;
       background-color: var(--bg);
       color: var(--text);
@@ -39,11 +38,12 @@
     }
 
     .app {
+      position: fixed;
+      inset: 0;
       display: flex;
       flex-direction: column;
       width: 100%;
-      max-width: 100vw;
-      height: 100dvh;
+      height: 100%;
       overflow: hidden;
     }
 
@@ -92,6 +92,10 @@
       color: var(--accent-text);
     }
 
+    .btn-shield-off {
+      opacity: 0.45;
+    }
+
     /* ================= BUSCADOR Y SUGERENCIAS ================= */
     .search-container {
       position: relative;
@@ -115,7 +119,7 @@
       border-radius: 8px;
       background-color: var(--bg);
       color: var(--text);
-      font-size: 16px; /* Evita el zoom automático de Safari en iOS */
+      font-size: 16px;
       outline: none;
     }
 
@@ -132,7 +136,7 @@
       left: 10px;
       right: 10px;
       top: calc(env(safe-area-inset-top, 0px) + 56px);
-      max-height: 50dvh;
+      max-height: 50vh;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       background-color: var(--surface);
@@ -233,7 +237,6 @@
       position: relative;
       flex: 1;
       width: 100%;
-      max-width: 100vw;
       min-width: 0;
       min-height: 0;
       overflow: hidden;
@@ -253,6 +256,7 @@
 
     .catalog-view.hidden {
       display: none;
+      pointer-events: none;
     }
 
     .catalog-header {
@@ -399,20 +403,44 @@
       font-size: 14px;
     }
 
-    /* Vista Iframe TioAnime */
+    /* Vista Iframe TioAnime (Optimizada para iOS Safari) */
     .frame-wrapper {
       position: absolute;
       inset: 0;
       width: 100%;
-      max-width: 100vw;
-      overflow: hidden;
+      height: 100%;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: auto;
       background-color: var(--bg);
+      z-index: 5;
+    }
+
+    .frame-wrapper.hidden {
+      display: none;
+    }
+
+    .frame-loading {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background-color: var(--accent);
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .frame-loading.active {
+      opacity: 1;
     }
 
     iframe#sitio {
       display: block;
-      width: 100%;
-      max-width: 100%;
+      width: 1px;
+      min-width: 100%;
       height: 100%;
       border: 0;
       background-color: #ffffff;
@@ -463,6 +491,7 @@
         <div id="suggestions" class="suggestions" role="listbox" aria-label="Sugerencias de anime"></div>
       </div>
 
+      <button type="button" id="btn-shield" class="btn" title="Alternar bloqueo de popups (Sandbox)" aria-label="Bloqueo de popups">🛡️</button>
       <button type="button" id="btn-reload" class="btn" aria-label="Recargar">↻</button>
       <button type="button" id="btn-hide" class="btn" aria-label="Ocultar barra">▲</button>
     </header>
@@ -517,17 +546,9 @@
         </div>
       </section>
 
-      <!-- IFRAME PROTEGIDO DE TIOANIME -->
-      <div class="frame-wrapper">
-        <iframe
-          id="sitio"
-          title="TioAnime"
-          src="about:blank"
-          sandbox="allow-scripts allow-forms allow-same-origin allow-presentation"
-          allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
-          allowfullscreen
-          referrerpolicy="strict-origin-when-cross-origin">
-        </iframe>
+      <!-- CONTENEDOR DEL IFRAME -->
+      <div id="frame-wrapper" class="frame-wrapper hidden">
+        <div id="frame-loading" class="frame-loading"></div>
       </div>
     </main>
   </div>
@@ -546,7 +567,8 @@
         SEARCH_URL: "https://tioanime.com/directorio?q=",
         ANILIST_ENDPOINT: "https://graphql.anilist.co",
         JIKAN_BASE: "https://api.jikan.moe/v4",
-        DEBOUNCE_MS: 380
+        DEBOUNCE_MS: 380,
+        SANDBOX_FLAGS: "allow-scripts allow-forms allow-same-origin allow-presentation allow-storage-access-by-user-activation"
       };
 
       const JIKAN_GENRE_IDS = {
@@ -581,9 +603,11 @@
         statusFilter: document.getElementById("status-filter"),
         genreFilter: document.getElementById("genre-filter"),
         providerSelect: document.getElementById("provider-select"),
-        iframe: document.getElementById("sitio"),
+        frameWrapper: document.getElementById("frame-wrapper"),
+        frameLoading: document.getElementById("frame-loading"),
         btnHome: document.getElementById("btn-home"),
         btnOpenSite: document.getElementById("btn-open-site"),
+        btnShield: document.getElementById("btn-shield"),
         btnReload: document.getElementById("btn-reload"),
         btnHide: document.getElementById("btn-hide"),
         btnShow: document.getElementById("btn-show")
@@ -591,6 +615,7 @@
 
       const state = {
         currentUrl: CONFIG.BASE_URL,
+        sandboxEnabled: true,
         catalogPage: 1,
         catalogItems: [],
         catalogHasNext: false,
@@ -600,29 +625,54 @@
         searchCache: new Map()
       };
 
-      /* ================= 3. NAVEGACIÓN DEL IFRAME ================= */
-      function showIframe() {
-        dom.catalogView.classList.add("hidden");
+      /* ================= 3. NAVEGACIÓN DEL IFRAME (FIX iOS SAFARI) ================= */
+      function showCatalog() {
+        dom.frameWrapper.classList.add("hidden");
+        dom.catalogView.classList.remove("hidden");
       }
 
-      function showCatalog() {
-        dom.catalogView.classList.remove("hidden");
+      function mountIframe(url) {
+        // Elimina el iframe anterior para resetear la capa táctil de WebKit en iOS
+        const existing = document.getElementById("sitio");
+        if (existing) existing.remove();
+
+        dom.catalogView.classList.add("hidden");
+        dom.frameWrapper.classList.remove("hidden");
+        dom.frameLoading.classList.add("active");
+
+        const iframe = document.createElement("iframe");
+        iframe.id = "sitio";
+        iframe.title = "TioAnime";
+        iframe.setAttribute("scrolling", "yes");
+        iframe.setAttribute("allow", "fullscreen; autoplay; encrypted-media; picture-in-picture");
+        iframe.setAttribute("allowfullscreen", "");
+        iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+
+        if (state.sandboxEnabled) {
+          iframe.setAttribute("sandbox", CONFIG.SANDBOX_FLAGS);
+        }
+
+        iframe.addEventListener("load", function () {
+          dom.frameLoading.classList.remove("active");
+        });
+
+        iframe.src = url;
+        dom.frameWrapper.appendChild(iframe);
       }
 
       function navigateFrame(url) {
         state.currentUrl = url;
-        dom.iframe.src = url;
-        showIframe();
+        mountIframe(url);
       }
 
       function openInTioAnime(queryText) {
         const clean = String(queryText || "").trim();
+        closeSuggestions();
+        dom.searchInput.blur();
         if (!clean) {
           navigateFrame(CONFIG.BASE_URL);
           return;
         }
-        closeSuggestions();
-        dom.searchInput.blur();
         navigateFrame(CONFIG.SEARCH_URL + encodeURIComponent(clean));
       }
 
@@ -864,7 +914,6 @@
           card.appendChild(posterWrap);
           card.appendChild(body);
 
-          // Al tocar una tarjeta del catálogo, abre directamente en TioAnime
           card.addEventListener("click", function () {
             dom.searchInput.value = item.displayTitle;
             openInTioAnime(item.romajiQuery);
@@ -1039,11 +1088,19 @@
         navigateFrame(CONFIG.BASE_URL);
       });
 
+      dom.btnShield.addEventListener("click", function () {
+        state.sandboxEnabled = !state.sandboxEnabled;
+        dom.btnShield.classList.toggle("btn-shield-off", !state.sandboxEnabled);
+        if (dom.catalogView.classList.contains("hidden")) {
+          mountIframe(state.currentUrl);
+        }
+      });
+
       dom.btnReload.addEventListener("click", function () {
         if (!dom.catalogView.classList.contains("hidden")) {
           loadCatalog(true);
         } else {
-          dom.iframe.src = state.currentUrl;
+          mountIframe(state.currentUrl);
         }
       });
 
